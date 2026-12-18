@@ -57,7 +57,8 @@
   <section id="consent" hidden>
     <h1>לאשר גישה ל-Postlab?</h1>
     <p><strong id="client-name" class="ltr"></strong> מבקש לקרוא ולכתוב בלוח Postlab בשמך.</p>
-    <p class="muted">אחרי האישור Claude יוכל לפעול בלוח כבעלים, עד שתנתקי את המחבר.</p>
+    <p>אחרי האישור תחזרי אל: <strong id="client-dest" class="ltr"></strong></p>
+    <p class="muted">לאשר רק אם זה claude.ai ורק אם את התחלת עכשיו את החיבור. אחרי האישור Claude יוכל לפעול בלוח כבעלים, עד שתנתקי את המחבר.</p>
     <div class="row">
       <button class="primary" id="approve" type="button">לאשר</button>
       <button class="secondary" id="deny" type="button">לא עכשיו</button>
@@ -102,7 +103,9 @@ async function consentStep() {
   const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
   if (error || !data) { sessionStorage.removeItem(KEY); done("הבקשה לא תקפה", "אפשר לחזור ל-Claude ולהתחיל את החיבור מחדש."); return; }
   if (!data.authorization_id) { sessionStorage.removeItem(KEY); if (!go(data.redirect_url || data.redirect_to)) done("כבר אושר", "אפשר לחזור ל-Claude."); return; }
-  $("client-name").textContent = (data.client && (data.client.name || data.client.client_name)) || "Claude";
+  $("client-name").textContent = (data.client && (data.client.name || data.client.client_name)) || "אפליקציה ללא שם";
+  let dest = "לא ידוע"; try { dest = new URL(data.redirect_uri || data.redirect_url || "").host || dest; } catch {}
+  $("client-dest").textContent = dest;
   show("consent");
 }
 
