@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>כניסה ל-Postlab</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f5f1; --card:#fff; --text:#16161d; --muted:#55555f; --line:#d8d6cf; --accent:#5b45d6; --accent-text:#fff; --error:#a3261f; --ok:#22663a; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141418; --card:#1e1e24; --text:#f1f1f3; --muted:#b4b4bd; --line:#3a3a44; --accent:#a99bff; --accent-text:#141418; --error:#ff9b94; --ok:#8fd9a5; } }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:var(--bg); color:var(--text); font: 16px/1.6 "Heebo", "Arial Hebrew", Arial, sans-serif; padding:24px; }
+  main { width:100%; max-width:420px; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:28px; }
+  h1 { font-size:22px; font-weight:600; margin:0 0 6px; }
+  p { margin:0 0 16px; }
+  .muted { color:var(--muted); }
+  label { display:block; font-weight:500; margin:14px 0 6px; }
+  input { width:100%; font:inherit; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); }
+  input[type=email] { direction:ltr; text-align:left; }
+  button { font:inherit; font-weight:500; padding:11px 18px; border-radius:8px; border:1px solid var(--accent); cursor:pointer; min-height:44px; }
+  .primary { background:var(--accent); color:var(--accent-text); width:100%; margin-top:20px; }
+  .secondary { background:transparent; color:var(--text); border-color:var(--line); }
+  .row { display:flex; gap:10px; margin-top:20px; } .row button { flex:1; margin:0; }
+  :focus-visible { outline:3px solid var(--accent); outline-offset:2px; }
+  .msg { min-height:1.6em; margin-top:14px; } .msg.error { color:var(--error); } .msg.ok { color:var(--ok); }
+  .ltr { direction:ltr; unicode-bidi:embed; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <section id="loading"><h1>רגע...</h1><p class="muted">בודקת את החיבור.</p></section>
+
+  <form id="signin" hidden novalidate>
+    <h1>כניסה ל-Postlab</h1>
+    <p class="muted" id="signin-why">רק לבעלת הלוח.</p>
+    <label for="email">מייל</label>
+    <input id="email" type="email" autocomplete="username" required>
+    <label for="password">סיסמה</label>
+    <input id="password" type="password" autocomplete="current-password" required>
+    <button class="primary" type="submit">כניסה</button>
+    <p class="msg" role="status" aria-live="polite"></p>
+  </form>
+
+  <form id="setpass" hidden novalidate>
+    <h1>קביעת סיסמה</h1>
+    <p class="muted">הסיסמה נשמרת רק ב-Supabase. אף אחד אחר לא רואה אותה.</p>
+    <label for="newpass">סיסמה חדשה (לפחות 12 תווים)</label>
+    <input id="newpass" type="password" autocomplete="new-password" minlength="12" required>
+    <label for="newpass2">שוב, לאימות</label>
+    <input id="newpass2" type="password" autocomplete="new-password" minlength="12" required>
+    <button class="primary" type="submit">שמירת הסיסמה</button>
+    <p class="msg" role="status" aria-live="polite"></p>
+  </form>
+
+  <section id="consent" hidden>
+    <h1>לאשר גישה ל-Postlab?</h1>
+    <p><strong id="client-name" class="ltr"></strong> מבקש לקרוא ולכתוב בלוח Postlab בשמך.</p>
+    <p class="muted">אחרי האישור Claude יוכל לפעול בלוח כבעלים, עד שתנתקי את המחבר.</p>
+    <div class="row">
+      <button class="primary" id="approve" type="button">לאשר</button>
+      <button class="secondary" id="deny" type="button">לא עכשיו</button>
+    </div>
+    <p class="msg" role="status" aria-live="polite"></p>
+  </section>
+
+  <section id="done" hidden>
+    <h1 id="done-title">מוכן</h1>
+    <p id="done-text" class="muted"></p>
+    <button class="secondary" id="signout" type="button">יציאה</button>
+  </section>
+</main>
+
+<script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+// Public values only: the project address and its publishable key. Data is closed to this key by Row Level Security.
+const supabase = createClient("https://tmvqfzzqxfatxjchttmj.supabase.co", "sb_publishable_NwN9Jisug2L6ji9fsi0gyw_JDlUdF38",
+  { auth: { persistSession: true, detectSessionInUrl: true, flowType: "implicit" } });
+
+const $ = (id) => document.getElementById(id);
+const views = ["loading", "signin", "setpass", "consent", "done"];
+function show(id) { for (const v of views) $(v).hidden = v !== id; const f = $(id).querySelector("input, button"); if (f && id !== "loading") f.focus(); }
+function say(view, text, kind = "error") { const m = $(view).querySelector(".msg"); m.textContent = text; m.className = "msg " + kind; }
+function done(title, text) { $("done-title").textContent = title; $("done-text").textContent = text; show("done"); }
+function go(url) {
+  // Only follow a redirect that Supabase gave back, and only to https.
+  if (typeof url === "string" && url.startsWith("https://")) { window.location.assign(url); return true; }
+  return false;
+}
+
+const params = new URLSearchParams(location.search);
+const hash = new URLSearchParams(location.hash.slice(1));
+const KEY = "postlab_authorization_id";
+let authorizationId = params.get("authorization_id") || sessionStorage.getItem(KEY);
+if (params.get("authorization_id")) sessionStorage.setItem(KEY, params.get("authorization_id"));
+const linkType = hash.get("type"); // invite or recovery, from the mail link
+const linkError = hash.get("error_description");
+
+async function consentStep() {
+  const { data, error } = await supabase.auth.oauth.getAuthorizationDetails(authorizationId);
+  if (error || !data) { sessionStorage.removeItem(KEY); done("הבקשה לא תקפה", "אפשר לחזור ל-Claude ולהתחיל את החיבור מחדש."); return; }
+  if (!data.authorization_id) { sessionStorage.removeItem(KEY); if (!go(data.redirect_url || data.redirect_to)) done("כבר אושר", "אפשר לחזור ל-Claude."); return; }
+  $("client-name").textContent = (data.client && (data.client.name || data.client.client_name)) || "Claude";
+  show("consent");
+}
+
+async function decide(approve) {
+  for (const b of $("consent").querySelectorAll("button")) b.disabled = true;
+  const fn = approve ? supabase.auth.oauth.approveAuthorization : supabase.auth.oauth.denyAuthorization;
+  const { data, error } = await fn.call(supabase.auth.oauth, authorizationId);
+  sessionStorage.removeItem(KEY);
+  if (error) { for (const b of $("consent").querySelectorAll("button")) b.disabled = false; say("consent", "משהו לא עבר. נסי שוב, או התחילי את החיבור מחדש ב-Claude."); return; }
+  if (!go(data && (data.redirect_url || data.redirect_to))) done(approve ? "אושר" : "לא אושר", "אפשר לחזור ל-Claude.");
+}
+
+async function next() {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (linkError) { done("הקישור לא עבד", "ייתכן שפג תוקפו. אפשר לבקש קישור חדש."); return; }
+  if (session && (linkType === "invite" || linkType === "recovery")) { show("setpass"); return; }
+  if (!session) { if (authorizationId) $("signin-why").textContent = "כדי לחבר את Claude ללוח, צריך להיכנס קודם."; show("signin"); return; }
+  if (authorizationId) { await consentStep(); return; }
+  done("את מחוברת", "אין כאן מה לעשות עכשיו. החיבור ל-Claude נעשה מתוך claude.ai.");
+}
+
+$("signin").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const email = $("email").value.trim(), password = $("password").value;
+  if (!email || !password) { say("signin", "צריך מייל וסיסמה."); return; }
+  say("signin", "נכנסת...", "ok");
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  $("password").value = "";
+  if (error) { say("signin", "המייל או הסיסמה לא נכונים."); return; }
+  await next();
+});
+
+$("setpass").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const a = $("newpass").value, b = $("newpass2").value;
+  if (a.length < 12) { say("setpass", "הסיסמה צריכה לפחות 12 תווים."); return; }
+  if (a !== b) { say("setpass", "שתי הסיסמאות לא זהות."); return; }
+  const { error } = await supabase.auth.updateUser({ password: a });
+  $("newpass").value = ""; $("newpass2").value = "";
+  if (error) { say("setpass", "לא נשמר: " + (error.message || "שגיאה")); return; }
+  history.replaceState(null, "", location.pathname + location.search);
+  if (authorizationId) { await consentStep(); return; }
+  done("הסיסמה נשמרה", "עכשיו אפשר להוסיף את המחבר ב-claude.ai ולהיכנס עם המייל והסיסמה.");
+});
+
+$("approve").addEventListener("click", () => decide(true));
+$("deny").addEventListener("click", () => decide(false));
+$("signout").addEventListener("click", async () => { await supabase.auth.signOut(); show("signin"); });
+
+next().catch(() => done("משהו לא נטען", "רענני את הדף. אם זה חוזר, ספרי ל-Claude."));
+</script>
+</body>
+</html>
