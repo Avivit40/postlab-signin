@@ -77,8 +77,9 @@
 import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
 // Public values only: the project address and its publishable key. Data is closed to this key by Row Level Security.
+// The session lives only in memory for this one page load: nothing is left in the browser's storage.
 const supabase = createClient("https://tmvqfzzqxfatxjchttmj.supabase.co", "sb_publishable_NwN9Jisug2L6ji9fsi0gyw_JDlUdF38",
-  { auth: { persistSession: true, detectSessionInUrl: true, flowType: "implicit" } });
+  { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: true, flowType: "implicit" } });
 
 const $ = (id) => document.getElementById(id);
 const views = ["loading", "signin", "setpass", "consent", "done"];
@@ -153,7 +154,7 @@ $("setpass").addEventListener("submit", async (e) => {
 
 $("approve").addEventListener("click", () => decide(true));
 $("deny").addEventListener("click", () => decide(false));
-$("signout").addEventListener("click", async () => { await supabase.auth.signOut(); show("signin"); });
+$("signout").addEventListener("click", async () => { await supabase.auth.signOut({ scope: "local" }); show("signin"); });
 
 next().catch(() => done("משהו לא נטען", "רענני את הדף. אם זה חוזר, ספרי ל-Claude."));
 </script>
